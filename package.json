@@ -1,0 +1,1 @@
+{"private":true,"scripts":{"dev":"node run.cjs","build":"node run.cjs build","preview":"node run.cjs preview"}}
