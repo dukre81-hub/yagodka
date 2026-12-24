@@ -1,9 +1,9 @@
 const $=q=>document.querySelector(q),modal=$('dialog')
 const btn=(t,a,c='',drag=false)=>'<button data-a="'+a+'" class="'+c+'" '+(drag?'draggable="true"':'')+'>'+t+'</button>'
 const note=t=>'<div class="note">'+t+'</div>'
-function bubble(t){let [who,...words]=t.split(' — ');return '<div class="bubble"><b>'+who+'</b>'+words.join(' — ')+'</div>'}
+function bubble(t){if(!/^(Вика|Рита|Света|Гена|Свёкла) — /.test(t))return '<p class="story">'+t+'</p>';let [who,...words]=t.split(' — ');return '<div class="bubble"><b>'+who+'</b>'+words.join(' — ')+'</div>'}
 function popup(html){modal.innerHTML=html+btn('Закрыть','close');if(!modal.open)modal.showModal()}
-function go(n,editing=false){s.n=n;s.edit=editing;s.max=Math.max(s.max,n);s.k=0;s.all=false;if(!editing&&n!==11)delete s.flags[n];emit('scene_view');if(n===15)emit('story_finish');render(true)}
+function go(n,editing=false){const fromEdit=s.edit;s.n=n;s.edit=editing;s.max=Math.max(s.max,n);s.k=0;s.all=false;if(editing||n===14&&(s.max===15||fromEdit))s.k=Math.max(0,scenes[n-1].lines.length-1);if(!editing&&n!==11)delete s.flags[n];emit('scene_view');if(n===15)emit('story_finish');render(true)}
 const num=n=>String(n).padStart(2,'0')
 function render(top=false){
  let n=s.n,d=scenes[n-1],ls=lines(),more=!s.all&&s.k<ls.length-1,f=s.flags[n],focus=document.activeElement?.dataset?.a
@@ -15,7 +15,7 @@ function render(top=false){
  let pic='<img width="620" height="620" src="art/'+n+'-620.webp" srcset="art/'+n+'-400.webp 400w, art/'+n+'-620.webp 620w" sizes="(max-width: 480px) 95vw, 620px" alt="'+d.alt+'">'
  if(n===15&&config.portrait)pic='<img alt="Света" src="'+config.portrait+'">'
  $('section').innerHTML=(hot?btn(pic+(badge?'<i>'+badge+'</i>':''),hot,'frame'):pic)+'<time>'+clock+'</time>'+(n>=3?btn('🛒 '+s.bag.map(id=>icons[goods.findIndex(g=>g[0]===id)]).join('')+' В тележке '+s.bag.length+' из 7','cart','cart'):'')+(n===9?'<aside>Света · Психолог по отношениям</aside>':'')
- $('article').innerHTML='<div class="eyebrow">'+(n===1?'Интерактивный комикс　·　4–6 минут':n===12?'Репетируем разговор Вики про сегодняшний ужин':'Глава '+num(n))+'</div>'+(n===1?'<h1>Баба ягодка,<br><span>а муж овощ</span></h1><p>Поможете Вике выбраться из дома к семи?</p>':'<h2>'+d.title+'</h2>')+(s.all?ls:ls.slice(s.k,s.k+1)).map(bubble).join('')+(more?btn('Дальше　→','line','primary')+btn('Весь диалог','all','plain'):game())+(!more&&ls.length>1&&!s.all?btn('Весь диалог','all','plain'):'')
+ $('article').innerHTML='<div class="eyebrow">'+(n===1?'Интерактивный комикс':n===12?'Репетируем разговор Вики про сегодняшний ужин':'Глава '+num(n))+'</div>'+(n===1?'<h1>Баба ягодка,<br><span>а муж овощ</span></h1><p>История одной женщины, которая так хорошо научилась заботиться обо всех, что однажды забыла про себя.</p>':'<h2>'+d.title+'</h2>')+(s.all?ls:ls.slice(s.k,s.k+1)).map(bubble).join('')+(more?btn('Дальше　→','line','primary')+btn('Показать весь фрагмент','all','plain'):game())+(!more&&ls.length>1&&!s.all?btn('Показать весь фрагмент','all','plain'):'')
  if(n<15)new Image().src='art/'+(n+1)+'-620.webp'
  save()
  $('section').dataset.scene=n; $('section').dataset.step=f||0; effects(n,f); if(top){scrollTo(0,0);$('article').tabIndex=-1;$('article').focus({preventScroll:true})}
@@ -39,9 +39,9 @@ document.addEventListener('click',e=>{
  case 'yes':modal.close();s=fresh();return go(1)
  case 'back':if(s.all){s.all=false;s.k=Math.max(0,lines().length-2);break}if(s.edit)return go(14);if(s.k)s.k--;else if(s.all){s.all=false;s.k=Math.max(0,lines().length-2)}else if(s.flags[n]){s.flags[n]--;s.k=Math.max(0,lines().length-1)}else return go(Math.max(1,n-1));break
  case 'motion':s.still=!s.still;break
- case 'line':s.k++;break
- case 'all':s.all=true;break
- case 'act':s.flags[n]=(s.flags[n]||0)+1;s.k=0;s.all=false;break
+ case 'line':s.k++;render();if($('article').getBoundingClientRect().top<0)$('article').scrollIntoView();return
+ case 'all':s.all=true;render();$('article').scrollIntoView();return
+ case 'act':s.flags[n]=(s.flags[n]||0)+1;s.k=0;s.all=false;render();if($('article').getBoundingClientRect().top<0)$('article').scrollIntoView();return
  case 'cart':return popup('<h2>В тележке '+s.bag.length+' из 7</h2>'+list().join('<br>')+btn('Изменить выбор','go:3'))
  case 'bag':s.bag=s.bag.includes(v)?s.bag.filter(x=>x!==v):[...s.bag,v];break
  case 'skip':s.bag=[];return go(s.edit?14:4)
@@ -59,6 +59,7 @@ document.addEventListener('click',e=>{
  case 'share':return share()
  }
  render()
+ if(['pick','flip','short'].includes(a))$('.note')?.scrollIntoView({block:'nearest'})
 })
 document.ondragstart=e=>{if(e.target.draggable&&e.target.dataset.a?.startsWith('bag:'))e.dataTransfer.setData('text/plain',e.target.dataset.a.slice(4))}
 document.ondragover=e=>{if(e.target.closest('section'))e.preventDefault()}
